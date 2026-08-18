@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Booking Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* ============ CONFIG (edit to white-label for any client) ============
+     See CONFIG object in <script> below for business name, services,
+     hours, and agent persona — everything here is data-driven.
+  ========================================================================= */
+
+  :root{
+    --ink:#12141c;
+    --panel:#1a1d2b;
+    --panel-2:#20233333;
+    --line: rgba(241,239,234,0.09);
+    --gold:#c9a24c;
+    --gold-soft: rgba(201,162,76,0.14);
+    --paper:#f1efea;
+    --muted:#8d92a3;
+    --ok:#6fa47c;
+    --err:#c96f6f;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #1e2233 0%, transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, #232a2e 0%, transparent 55%),
+      var(--ink);
+    color:var(--paper);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:28px 18px;
+  }
+
+  .app{
+    width:100%;
+    max-width:1180px;
+    display:grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+    border-radius:18px;
+    overflow:hidden;
+    box-shadow: 0 40px 90px -30px rgba(0,0,0,0.7);
+    min-height:640px;
+  }
+  @media (max-width:860px){
+    .app{grid-template-columns:1fr; max-width:520px;}
+    .sidebar{order:-1;}
+  }
+
+  /* ---------- LEFT: chat ---------- */
+  .chatcol{
+    background: var(--panel);
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+  }
+  .chat-head{
+    padding:22px 26px 18px;
+    border-bottom:1px solid var(--line);
+    display:flex;
+    align-items:center;
+    gap:14px;
+  }
+  .avatar{
+    width:42px;height:42px;border-radius:50%;
+    background: conic-gradient(from 200deg, var(--gold), #7a6531, var(--gold));
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Fraunces',serif; font-weight:600; font-size:17px; color:#14161f;
+    flex:none;
+  }
+  .chat-head h1{
+    font-family:'Fraunces',serif;
+    font-weight:500;
+    font-size:19px;
+    margin:0;
+    letter-spacing:0.2px;
+  }
+  .chat-head p{
+    margin:2px 0 0;
+    font-size:12.5px;
+    color:var(--muted);
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .dot-live{width:6px;height:6px;border-radius:50%;background:var(--ok);display:inline-block;box-shadow:0 0 0 3px rgba(111,164,124,0.18);}
+
+  .thread{
+    flex:1;
+    overflow-y:auto;
+    padding:22px 26px;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+  }
+  .thread::-webkit-scrollbar{width:8px;}
+  .thread::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.08); border-radius:8px;}
+
+  .msg{
+    max-width:82%;
+    padding:11px 15px;
+    border-radius:14px;
+    font-size:14.5px;
+    line-height:1.55;
+    white-space:pre-wrap;
+    animation: rise 0.28s ease both;
+  }
+  @keyframes rise{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+  .msg.agent{
+    align-self:flex-start;
+    background: rgba(255,255,255,0.045);
+    border:1px solid var(--line);
+    border-top-left-radius:4px;
+    color:#efeee9;
+  }
+  .msg.user{
+    align-self:flex-end;
+    background: var(--gold-soft);
+    border:1px solid rgba(201,162,76,0.35);
+    border-top-right-radius:4px;
+    color:#fbf3e2;
+  }
+  .msg.system{
+    align-self:center;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.04em;
+    text-transform:uppercase;
+    color:var(--ok);
+    background:rgba(111,164,124,0.1);
+    border:1px solid rgba(111,164,124,0.3);
+    padding:6px 12px;
+    border-radius:20px;
+  }
+
+  .typing{
+    align-self:flex-start;
+    display:flex;
+    gap:4px;
+    padding:14px 16px;
+    background: rgba(255,255,255,0.045);
+    border:1px solid var(--line);
+    border-radius:14px;
+    border-top-left-radius:4px;
+  }
+  .typing span{
+    width:6px;height:6px;border-radius:50%;
+    background:var(--muted);
+    animation: bounce 1.1s infinite ease-in-out;
+  }
+  .typing span:nth-child(2){animation-delay:0.15s;}
+  .typing span:nth-child(3){animation-delay:0.3s;}
+  @keyframes bounce{ 0%,80%,100%{transform:translateY(0); opacity:0.5;} 40%{transform:translateY(-4px); opacity:1;} }
+
+  .composer{
+    border-top:1px solid var(--line);
+    padding:16px 20px;
+    display:flex;
+    gap:10px;
+  }
+  .composer input{
+    flex:1;
+    background: rgba(255,255,255,0.05);
+    border:1px solid var(--line);
+    border-radius:11px;
+    padding:12px 14px;
+    color:var(--paper);
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    outline:none;
+    transition: border-color .15s;
+  }
+  .composer input:focus{border-color: rgba(201,162,76,0.55);}
+  .composer button{
+    background: var(--gold);
+    color:#191a12;
+    border:none;
+    border-radius:11px;
+    padding:0 18px;
+    font-weight:600;
+    font-size:13.5px;
+    cursor:pointer;
+    transition: transform .12s, background .15s;
+  }
+  .composer button:hover{background:#d8b25e;}
+  .composer button:active{transform:scale(0.96);}
+  .composer button:disabled{opacity:0.4; cursor:default;}
+
+  .quickrow{
+    padding:0 20px 14px;
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .chip{
+    font-size:12px;
+    padding:6px 12px;
+    border-radius:20px;
+    border:1px solid var(--line);
+    background:rgba(255,255,255,0.03);
+    color:var(--muted);
+    cursor:pointer;
+    transition: all .15s;
+  }
+  .chip:hover{ border-color: rgba(201,162,76,0.5); color:var(--gold); }
+
+  /* ---------- RIGHT: sidebar ---------- */
+  .sidebar{
+    background: var(--panel);
+    padding:26px 24px;
+    display:flex;
+    flex-direction:column;
+    gap:22px;
+    overflow-y:auto;
+  }
+  .biz-eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10.5px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--gold);
+  }
+  .biz-name{
+    font-family:'Fraunces',serif;
+    font-size:26px;
+    font-weight:500;
+    margin:4px 0 2px;
+  }
+  .biz-tagline{ color:var(--muted); font-size:13px; margin:0; }
+
+  .card{
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:16px 18px;
+    background: rgba(255,255,255,0.025);
+  }
+  .card h3{
+    margin:0 0 12px;
+    font-size:11px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--muted);
+    font-weight:600;
+  }
+
+  .svc-row{
+    display:flex; justify-content:space-between; align-items:baseline;
+    font-size:13.5px; padding:7px 0;
+    border-bottom:1px dashed var(--line);
+  }
+  .svc-row:last-child{border-bottom:none;}
+  .svc-row .len{ color:var(--muted); font-size:11.5px; font-family:'JetBrains Mono',monospace;}
+
+  .day-tabs{ display:flex; gap:6px; margin-bottom:12px; }
+  .day-tab{
+    flex:1;
+    text-align:center;
+    font-size:11.5px;
+    padding:8px 4px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    color:var(--muted);
+    cursor:pointer;
+    font-family:'JetBrains Mono',monospace;
+  }
+  .day-tab.active{ background:var(--gold-soft); border-color:rgba(201,162,76,0.5); color:var(--gold); }
+
+  .slots{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .slot{
+    font-size:12.5px;
+    font-family:'JetBrains Mono',monospace;
+    text-align:center;
+    padding:8px 4px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    color:#c9cbd6;
+    transition: all .25s;
+  }
+  .slot.taken{
+    color:#565968;
+    text-decoration:line-through;
+    background: rgba(255,255,255,0.015);
+  }
+  .slot.booked-now{
+    background: var(--gold-soft);
+    border-color: var(--gold);
+    color: var(--gold);
+    animation: fillpop .4s ease;
+  }
+  @keyframes fillpop{ 0%{transform:scale(0.85); opacity:0;} 100%{transform:scale(1); opacity:1;} }
+
+  .bookings-list{ display:flex; flex-direction:column; gap:10px; }
+  .booking-item{
+    display:flex; gap:10px; align-items:flex-start;
+    font-size:12.5px;
+    padding:10px 12px;
+    border-radius:10px;
+    background: rgba(111,164,124,0.08);
+    border:1px solid rgba(111,164,124,0.25);
+  }
+  .booking-item .b-time{
+    font-family:'JetBrains Mono',monospace;
+    color:var(--ok);
+    flex:none;
+    width:64px;
+  }
+  .booking-item .b-info b{ display:block; color:var(--paper); font-weight:600;}
+  .booking-item .b-info span{ color:var(--muted); }
+  .empty-note{ color:var(--muted); font-size:12.5px; font-style:italic; }
+
+  footer.note{
+    font-size:11px; color:#565968; text-align:center; margin-top:auto; padding-top:6px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="chatcol">
+    <div class="chat-head">
+      <div class="avatar" id="avatarInitial">A</div>
+      <div>
+        <h1 id="agentTitle">Ava — Booking Agent</h1>
+        <p><span class="dot-live"></span><span id="agentSub">Online · usually replies instantly</span></p>
+      </div>
+    </div>
+    <div class="thread" id="thread"></div>
+    <div class="quickrow" id="quickrow"></div>
+    <div class="composer">
+      <input id="input" type="text" placeholder="Type a message…" autocomplete="off"/>
+      <button id="sendBtn">Send</button>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div>
+      <div class="biz-eyebrow" id="bizEyebrow">APPOINTMENTS</div>
+      <div class="biz-name" id="bizName">Business Name</div>
+      <p class="biz-tagline" id="bizTagline">Tagline</p>
+    </div>
+
+    <div class="card">
+      <h3>Services</h3>
+      <div id="servicesList"></div>
+    </div>
+
+    <div class="card">
+      <h3>Availability</h3>
+      <div class="day-tabs" id="dayTabs"></div>
+      <div class="slots" id="slotsGrid"></div>
+    </div>
+
+    <div class="card">
+      <h3>Confirmed today</h3>
+      <div class="bookings-list" id="bookingsList">
+        <div class="empty-note">No bookings yet — try the chat.</div>
+      </div>
+    </div>
+
+    <footer class="note">Demo agent · booking data resets on refresh</footer>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   CONFIG — everything client-specific lives here. Swap this object to
+   re-skin the agent for a different business in minutes.
+   ========================================================================= */
+const CONFIG = {
+  business: "Meridian Consulting",
+  tagline: "Strategy & Growth Advisory",
+  eyebrow: "Appointments",
+  agentName: "Ava",
+  agentRole: "Booking Agent",
+  timezone: "Eastern Time",
+  hours: "Mon–Fri, 9:00 AM – 5:00 PM",
+  services: [
+    { name: "Discovery Call", length: "20 min" },
+    { name: "Strategy Session", length: "45 min" },
+    { name: "Growth Audit", length: "60 min" },
+  ],
+  openingLine: "Hi, I'm Ava — I handle scheduling for Meridian Consulting. I can find you a time for a Discovery Call, Strategy Session, or Growth Audit. What works best for you?",
+  quickReplies: ["Book a Discovery Call", "What times are open this week?", "I need to reschedule"],
+};
+
+/* ---------- slot generation (next 4 business days, 30-min blocks) ---------- */
+function nextBusinessDays(n){
+  const days = [];
+  let d = new Date();
+  while(days.length < n){
+    d = new Date(d.getTime() + 86400000);
+    if(d.getDay() !== 0 && d.getDay() !== 6) days.push(new Date(d));
+  }
+  return days;
+}
+const DAY_LABELS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const businessDays = nextBusinessDays(4);
+const TIMES = ["9:00","9:30","10:00","10:30","11:00","11:30","1:00","1:30","2:00","2:30","3:00","3:30","4:00","4:30"];
+
+// schedule[dayIdx] = { time: 'open'|'taken'|'booked' }
+const schedule = businessDays.map(() => {
+  const day = {};
+  TIMES.forEach(t => { day[t] = Math.random() < 0.28 ? "taken" : "open"; });
+  return day;
+});
+let activeDay = 0;
+const confirmedBookings = [];
+
+/* ---------- DOM refs ---------- */
+const thread = document.getElementById('thread');
+const inputEl = document.getElementById('input');
+const sendBtn = document.getElementById('sendBtn');
+const quickrow = document.getElementById('quickrow');
+const dayTabs = document.getElementById('dayTabs');
+const slotsGrid = document.getElementById('slotsGrid');
+const bookingsList = document.getElementById('bookingsList');
+
+/* ---------- render config into UI ---------- */
+document.getElementById('avatarInitial').textContent = CONFIG.agentName[0];
+document.getElementById('agentTitle').textContent = `${CONFIG.agentName} — ${CONFIG.agentRole}`;
+document.getElementById('agentSub').innerHTML = `<span class="dot-live"></span> Online · replies instantly`;
+document.getElementById('bizEyebrow').textContent = CONFIG.eyebrow;
+document.getElementById('bizName').textContent = CONFIG.business;
+document.getElementById('bizTagline').textContent = `${CONFIG.tagline} · ${CONFIG.hours}`;
+document.getElementById('servicesList').innerHTML = CONFIG.services.map(s =>
+  `<div class="svc-row"><span>${s.name}</span><span class="len">${s.length}</span></div>`
+).join('');
+quickrow.innerHTML = CONFIG.quickReplies.map(q => `<div class="chip" data-q="${q}">${q}</div>`).join('');
+quickrow.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+  inputEl.value = c.dataset.q;
+  sendMessage();
+}));
+
+function renderDayTabs(){
+  dayTabs.innerHTML = businessDays.map((d,i) =>
+    `<div class="day-tab ${i===activeDay?'active':''}" data-i="${i}">${DAY_LABELS[d.getDay()]} ${d.getDate()}</div>`
+  ).join('');
+  dayTabs.querySelectorAll('.day-tab').forEach(t => t.addEventListener('click', () => {
+    activeDay = parseInt(t.dataset.i);
+    renderDayTabs(); renderSlots();
+  }));
+}
+function renderSlots(justBookedTime){
+  slotsGrid.innerHTML = TIMES.map(t => {
+    const state = schedule[activeDay][t];
+    const cls = state === 'open' ? '' : state === 'booked' ? 'booked-now' : 'taken';
+    return `<div class="slot ${cls}">${t}</div>`;
+  }).join('');
+}
+renderDayTabs(); renderSlots();
+
+function renderBookings(){
+  if(confirmedBookings.length === 0){
+    bookingsList.innerHTML = `<div class="empty-note">No bookings yet — try the chat.</div>`;
+    return;
+  }
+  bookingsList.innerHTML = confirmedBookings.map(b =>
+    `<div class="booking-item">
+      <div class="b-time">${b.time}</div>
+      <div class="b-info"><b>${b.name || 'Guest'}</b><span>${b.service} · ${b.dayLabel}</span></div>
+    </div>`
+  ).join('');
+}
+
+/* ---------- booking logic: find & reserve a slot ---------- */
+function findAndReserveSlot(preferredDayIdx, preferredTime){
+  // try exact match first
+  let dIdx = preferredDayIdx != null ? preferredDayIdx : activeDay;
+  if(preferredTime && schedule[dIdx] && schedule[dIdx][preferredTime] === 'open'){
+    schedule[dIdx][preferredTime] = 'booked';
+    return { dayIdx: dIdx, time: preferredTime };
+  }
+  // else first open slot across visible days
+  for(let d=0; d<schedule.length; d++){
+    for(const t of TIMES){
+      if(schedule[d][t] === 'open'){
+        schedule[d][t] = 'booked';
+        return { dayIdx: d, time: t };
+      }
+    }
+  }
+  return null;
+}
+
+/* ---------- chat state & rendering ---------- */
+let history = []; // {role:'user'|'assistant', content:string}
+
+function addMsg(role, text){
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  div.textContent = text;
+  thread.appendChild(div);
+  thread.scrollTop = thread.scrollHeight;
+}
+function addSystemNote(text){
+  const div = document.createElement('div');
+  div.className = 'msg system';
+  div.textContent = text;
+  thread.appendChild(div);
+  thread.scrollTop = thread.scrollHeight;
+}
+function showTyping(){
+  const div = document.createElement('div');
+  div.className = 'typing';
+  div.id = 'typingIndicator';
+  div.innerHTML = '<span></span><span></span><span></span>';
+  thread.appendChild(div);
+  thread.scrollTop = thread.scrollHeight;
+}
+function hideTyping(){
+  const t = document.getElementById('typingIndicator');
+  if(t) t.remove();
+}
+
+/* ---------- system prompt for the model ---------- */
+function buildSystemPrompt(){
+  const availability = businessDays.map((d,i) => {
+    const open = TIMES.filter(t => schedule[i][t] === 'open');
+    return `${DAY_LABELS[d.getDay()]} ${d.toDateString().slice(4)}: ${open.length ? open.join(', ') : 'fully booked'}`;
+  }).join('\n');
+
+  return `You are ${CONFIG.agentName}, the AI appointment-booking agent for "${CONFIG.business}" (${CONFIG.tagline}).
+Business hours: ${CONFIG.hours} (${CONFIG.timezone}).
+Services offered:
+${CONFIG.services.map(s => `- ${s.name} (${s.length})`).join('\n')}
+
+Real-time availability (only offer times listed as open):
+${availability}
+
+Your job: have a warm, brief, professional conversation to book an appointment. Collect the visitor's name, preferred service, and a specific day+time from the availability above. Confirm details before booking. Keep replies to 1-3 sentences, no markdown.
+
+You MUST respond with ONLY a raw JSON object, no other text, no code fences, in exactly this shape:
+{"reply": "the message to show the visitor", "book": null}
+If — and only if — the visitor has clearly confirmed a specific day, time, and service, set "book" to an object instead of null:
+{"reply": "confirmation message", "book": {"name": "visitor name or Guest", "service": "service name", "day_label": "e.g. Mon 18", "time": "e.g. 10:30"}}
+The "time" value must exactly match one of the open times listed above for that day. Only set "book" once, when confirming — not before.`;
+}
+
+async function callAgent(userText){
+  history.push({role:'user', content: userText});
+  showTyping();
+  try{
+    const resp = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 400,
+        system: buildSystemPrompt(),
+        messages: history.map(h => ({role: h.role, content: h.content})),
+      })
+    });
+    const data = await resp.json();
+    hideTyping();
+    let raw = (data.content || []).map(b => b.text || '').join('').trim();
+    raw = raw.replace(/^```json\s*|\s*```$/g, '').trim();
+    let parsed;
+    try{ parsed = JSON.parse(raw); }
+    catch(e){ parsed = { reply: raw || "Sorry, could you say that again?", book: null }; }
+
+    history.push({role:'assistant', content: raw});
+    addMsg('agent', parsed.reply || "…");
+
+    if(parsed.book){
+      const dIdx = businessDays.findIndex((d,i) => `${DAY_LABELS[d.getDay()]} ${d.getDate()}` === parsed.book.day_label);
+      const reserved = findAndReserveSlot(dIdx >= 0 ? dIdx : null, parsed.book.time);
+      if(reserved){
+        activeDay = reserved.dayIdx;
+        renderDayTabs(); renderSlots();
+        confirmedBookings.unshift({
+          name: parsed.book.name,
+          service: parsed.book.service,
+          time: reserved.time,
+          dayLabel: `${DAY_LABELS[businessDays[reserved.dayIdx].getDay()]} ${businessDays[reserved.dayIdx].getDate()}`
+        });
+        renderBookings();
+        addSystemNote(`Booked · ${confirmedBookings[0].dayLabel} at ${reserved.time}`);
+      }
+    }
+  }catch(err){
+    hideTyping();
+    addMsg('agent', "I'm having trouble connecting right now — mind trying again in a moment?");
+    console.error(err);
+  }
+}
+
+function sendMessage(){
+  const text = inputEl.value.trim();
+  if(!text) return;
+  addMsg('user', text);
+  inputEl.value = '';
+  sendBtn.disabled = true;
+  callAgent(text).finally(() => { sendBtn.disabled = false; inputEl.focus(); });
+}
+sendBtn.addEventListener('click', sendMessage);
+inputEl.addEventListener('keydown', e => { if(e.key === 'Enter') sendMessage(); });
+
+/* ---------- opening message ---------- */
+addMsg('agent', CONFIG.openingLine);
+history.push({role:'assistant', content: JSON.stringify({reply: CONFIG.openingLine, book: null})});
+</script>
+</body>
+</html>
